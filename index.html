@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Fiscal SFT — IBS/CBS (Rommanel)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+
+  <!-- TELA DE LOGIN (mesmo fluxo do painel funcional) -->
+  <div id="telaLogin" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
+      <div class="space-y-1">
+        <h1 class="text-xl font-bold tracking-tight">Painel Fiscal SFT → IBS/CBS</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Rommanel — Autenticação REST Protheus</p>
+      </div>
+
+      <form onsubmit="efetuarLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Endpoint REST Protheus</label>
+          <input id="apiUrl" type="text" value="http://192.168.0.5:8011/rest/api/v1/fiscal/sft-ncm"
+            class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Data Inicial</label>
+            <input id="filtroDataIni" type="date" value="2024-01-01"
+              class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Data Final</label>
+            <input id="filtroDataFim" type="date" value="2026-12-31"
+              class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Usuário Protheus</label>
+          <input id="loginUsuario" type="text" autocomplete="username" placeholder="ex: jedeann.freitas"
+            class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Senha</label>
+          <input id="loginSenha" type="password" autocomplete="current-password"
+            class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <p id="loginErro" class="hidden text-xs text-rose-500 bg-rose-950/30 border border-rose-500/40 rounded-lg px-3 py-2"></p>
+
+        <button id="btnEntrar" type="submit"
+          class="w-full rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white px-4 py-2.5 text-sm font-semibold transition">
+          Entrar no Painel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLICAÇÃO AUTENTICADA -->
+  <div id="appPainel" class="hidden max-w-7xl mx-auto p-4 md:p-6 space-y-5">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-300 dark:border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Classificador Fiscal SFT → IBS/CBS (Rommanel)</h1>
+        <p class="text-sm text-slate-600 dark:text-slate-400">
+          Consulta REST Protheus, revisão por aba, prévia PP / PO / CJ2 / F2B e exportação CSV
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="badgeUsuarioLogado" class="text-xs px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-medium">
+          Autenticado
+        </span>
+        <span id="badgePeriodo" class="text-xs px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+          Período: 2024-01-01 a 2026-12-31
+        </span>
+        <button onclick="alternarTema()" id="btnTema"
+          class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium">
+          ☀️ Dia
+        </button>
+        <button onclick="sairPainel()"
+          class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">
+          Sair
+        </button>
+      </div>
+    </header>
+
+    <div id="bannerErro" class="hidden rounded-xl border border-rose-500/50 bg-rose-950/80 text-rose-100 px-4 py-3 text-sm flex items-center justify-between gap-3">
+      <span id="bannerErroTexto"></span>
+      <button onclick="limparErro()" class="text-xs px-2 py-1 rounded bg-rose-900 hover:bg-rose-800">Fechar</button>
+    </div>
+
+    <!-- Barra de Ações e Período -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 space-y-3 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Período:</span>
+          <input id="dtIniApp" type="date" value="2024-01-01" onchange="sincronizarDatas('app')"
+            class="rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs" />
+          <span>até</span>
+          <input id="dtFimApp" type="date" value="2026-12-31" onchange="sincronizarDatas('app')"
+            class="rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs" />
+          <button onclick="recarregarDados()"
+            class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">
+            Atualizar SFT
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <label class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium cursor-pointer">
+            Carregar JSON/CSV local
+            <input type="file" accept=".json,.csv" class="hidden" onchange="carregarArquivoLocal(event)" />
+          </label>
+          <button onclick="exportarCSVsPorAba()"
+            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+            Gerar CSVs por Aba (v4)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cards de Resumo -->
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Registros Brutos</div>
+        <div id="kpiBrutos" class="text-2xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 dark:text-slate-400">NCMs Únicos</div>
+        <div id="kpiNCM" class="text-2xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Fallback SB1</div>
+        <div id="kpiSB1" class="text-2xl font-bold mt-1 text-amber-500">0</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Regra Geral (000001)</div>
+        <div id="kpiGeral" class="text-2xl font-bold mt-1 text-sky-500">0</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Redução IBS/CBS</div>
+        <div id="kpiRed" class="text-2xl font-bold mt-1 text-emerald-500">0</div>
+      </div>
+    </section>
+
+    <!-- Abas -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <div id="tabsBar" class="flex flex-wrap gap-1 p-2 bg-slate-100 dark:bg-slate-950/60 border-b border-slate-300 dark:border-slate-800"></div>
+
+      <div id="painelTabela">
+        <div class="p-3 flex flex-col sm:flex-row gap-3 justify-between items-center border-b border-slate-300 dark:border-slate-800">
+          <input id="filtroTexto" type="text" oninput="renderTabela()" placeholder="Filtrar por NCM, CFOP ou cClassTrib..."
+            class="w-full sm:w-80 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm" />
+          <span id="statusMsg" class="text-xs text-slate-500 dark:text-slate-400">Pronto.</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[520px]">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-200 dark:bg-slate-950 text-slate-700 dark:text-slate-300 sticky top-0">
+              <tr>
+                <th class="px-3 py-2.5">FT_POSIPI</th>
+                <th class="px-3 py-2.5">CFOPS</th>
+                <th class="px-3 py-2.5">TIPO_OPERACAO</th>
+                <th class="px-3 py-2.5">ORIGEM</th>
+                <th class="px-3 py-2.5">CST</th>
+                <th class="px-3 py-2.5">cclastrib</th>
+                <th class="px-3 py-2.5">pRedIBS</th>
+                <th class="px-3 py-2.5">pRedCBS</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaBody" class="divide-y divide-slate-200 dark:divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Prévia Protheus -->
+      <div id="painelPrevia" class="hidden p-4 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Prévia dos Cadastros Protheus (Configurador de Tributos)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Gerados dinamicamente com base nas abas e edições feitas acima.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportarPreviaCSV('produtos')" class="px-2.5 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">CSV PP (F20/F24)</button>
+            <button onclick="exportarPreviaCSV('operacoes')" class="px-2.5 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">CSV PO (F20/F23)</button>
+            <button onclick="exportarPreviaCSV('escrituracao')" class="px-2.5 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">CSV ES (CJ2)</button>
+            <button onclick="exportarPreviaCSV('regrasDoc')" class="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">CSV RD (F2B)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">1. Perfil de Produto (F20 TIPO 04 / F24 / F25)</div>
+            <div class="max-h-60 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">Descrição</th><th class="p-2 text-center">Qtd NCMs</th></tr></thead>
+                <tbody id="previaPP" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">2. Perfil de Operação (F20 TIPO 02 / F23)</div>
+            <div class="max-h-60 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">Descrição</th><th class="p-2">CFOPs</th></tr></thead>
+                <tbody id="previaPO" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">3. Escrituração (CJ2)</div>
+            <div class="max-h-60 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">CST / cClass</th><th class="p-2">Red. IBS/CBS</th><th class="p-2">Descrição</th></tr></thead>
+                <tbody id="previaCJ2" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">4. Regra de Documento / Cálculo (F2B)</div>
+            <div class="max-h-60 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">PP × PO</th><th class="p-2">CJ2</th><th class="p-2">Descrição</th></tr></thead>
+                <tbody id="previaF2B" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ABAS = [
+      "Consolidado_Geral",
+      "Vendas",
+      "Devol_Vendas",
+      "Devol_Compras",
+      "Compras",
+      "Transferencias",
+      "Brindes",
+      "Outras_Remessas",
+      "PREVIA_PROTHEUS"
+    ];
+
+    const CFOP_MAP = {
+      "511": "Vendas", "5101": "Vendas", "5102": "Vendas", "5403": "Vendas", "5405": "Vendas",
+      "6101": "Vendas", "6102": "Vendas", "6108": "Vendas", "6403": "Vendas", "6404": "Vendas",
+      "1101": "Compras", "1102": "Compras", "1403": "Compras", "2101": "Compras", "2102": "Compras", "2403": "Compras",
+      "1201": "Devol_Vendas", "1202": "Devol_Vendas", "1411": "Devol_Vendas", "2201": "Devol_Vendas", "2202": "Devol_Vendas", "2411": "Devol_Vendas",
+      "5201": "Devol_Compras", "5202": "Devol_Compras", "5411": "Devol_Compras", "6201": "Devol_Compras", "6202": "Devol_Compras", "6411": "Devol_Compras",
+      "1910": "Brindes", "2910": "Brindes", "5910": "Brindes", "6909": "Brindes", "6910": "Brindes",
+      "1152": "Transferencias", "2152": "Transferencias", "5152": "Transferencias", "6152": "Transferencias"
+    };
+
+    const DEFAULT_API_URL = 'http://192.168.0.5:8011/rest/api/v1/fiscal/sft-ncm';
+
+    let authBasicHeader = sessionStorage.getItem('painel_basic_auth') || '';
+    let usuarioLogado   = sessionStorage.getItem('painel_usuario') || '';
+    let rawItems = [];
+    let rowsByTab = {};
+    let abaAtiva = "Consolidado_Geral";
+
+    function getHeadersAuth() {
+      return {
+        'Authorization': authBasicHeader
+      };
+    }
+
+    function exibirPainelAutenticado() {
+      document.getElementById('telaLogin').classList.add('hidden');
+      document.getElementById('appPainel').classList.remove('hidden');
+      const badge = document.getElementById('badgeUsuarioLogado');
+      if (badge) {
+        badge.innerText = usuarioLogado ? `Usuário: ${usuarioLogado}` : 'Autenticado';
+      }
+      sincronizarDatas('login');
+    }
+
+    function sairPainel() {
+      authBasicHeader = '';
+      usuarioLogado   = '';
+      sessionStorage.removeItem('painel_basic_auth');
+      sessionStorage.removeItem('painel_usuario');
+      document.getElementById('appPainel').classList.add('hidden');
+      document.getElementById('telaLogin').classList.remove('hidden');
+      document.getElementById('loginSenha').value = '';
+      document.getElementById('loginUsuario').focus();
+    }
+
+    function sincronizarDatas(origem) {
+      const lIni = document.getElementById('filtroDataIni');
+      const lFim = document.getElementById('filtroDataFim');
+      const aIni = document.getElementById('dtIniApp');
+      const aFim = document.getElementById('dtFimApp');
+
+      if (origem === 'app') {
+        lIni.value = aIni.value;
+        lFim.value = aFim.value;
+      } else {
+        aIni.value = lIni.value;
+        aFim.value = lFim.value;
+      }
+      document.getElementById('badgePeriodo').innerText = `Período: ${aIni.value || '-'} a ${aFim.value || '-'}`;
+    }
+
+    async function efetuarLogin(event) {
+      event.preventDefault();
+      const usuario = document.getElementById('loginUsuario').value.trim();
+      const senha   = document.getElementById('loginSenha').value;
+      const erroEl  = document.getElementById('loginErro');
+      const btn     = document.getElementById('btnEntrar');
+
+      erroEl.classList.add('hidden');
+      erroEl.innerText = '';
+
+      if (!usuario || !senha) {
+        erroEl.innerText = 'Informe usuário e senha do Protheus.';
+        erroEl.classList.remove('hidden');
+        return;
+      }
+
+      const apiBase = (document.getElementById('apiUrl').value.trim() || DEFAULT_API_URL);
+      const basicCandidato = 'Basic ' + btoa(unescape(encodeURIComponent(`${usuario}:${senha}`)));
+      const dtIni = document.getElementById('filtroDataIni').value.replaceAll('-', '');
+      const dtFim = document.getElementById('filtroDataFim').value.replaceAll('-', '');
+
+      btn.disabled = true;
+      btn.innerText = 'Autenticando...';
+
+      try {
+        const sep = apiBase.includes('?') ? '&' : '?';
+        const res = await fetch(
+          `${apiBase}${sep}dtIni=${dtIni}&dtFim=${dtFim}`,
+          {
+            method: 'GET',
+            headers: {
+              'Authorization': basicCandidato
+            }
+          }
+        );
+
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Usuário ou senha do Protheus inválidos.');
+        }
+        if (!res.ok) {
+          throw new Error(`Falha na comunicação com o Protheus (HTTP ${res.status}).`);
+        }
+
+        const json = await res.json().catch(() => ({}));
+        if (!json || (json.success !== true && json.ok !== true)) {
+          throw new Error(json.mensagem || json.msg || 'Não foi possível validar o acesso no Protheus.');
+        }
+
+        authBasicHeader = basicCandidato;
+        usuarioLogado   = usuario;
+        sessionStorage.setItem('painel_basic_auth', authBasicHeader);
+        sessionStorage.setItem('painel_usuario', usuarioLogado);
+
+        document.getElementById('loginSenha').value = '';
+        rawItems = Array.isArray(json.items) ? json.items : [];
+        exibirPainelAutenticado();
+        consolidarDados();
+        document.getElementById('statusMsg').innerText = `Carregados ${rawItems.length} registros (${dtIni}–${dtFim}).`;
+      } catch (err) {
+        erroEl.innerText = err.message || 'Não foi possível conectar ao servidor REST do Protheus.';
+        erroEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Entrar no Painel';
+      }
+    }
+
+    async function recarregarDados() {
+      const apiBase = (document.getElementById('apiUrl').value.trim() || DEFAULT_API_URL);
+      const dtIni = document.getElementById('dtIniApp').value.replaceAll('-', '');
+      const dtFim = document.getElementById('dtFimApp').value.replaceAll('-', '');
+      sincronizarDatas('app');
+      limparErro();
+
+      document.getElementById('statusMsg').innerText = 'Consultando API Protheus...';
+      try {
+        const sep = apiBase.includes('?') ? '&' : '?';
+        const res = await fetch(`${apiBase}${sep}dtIni=${dtIni}&dtFim=${dtFim}`, {
+          method: 'GET',
+          headers: getHeadersAuth()
+        });
+        if (res.status === 401 || res.status === 403) {
+          sairPainel();
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json().catch(() => ({}));
+        rawItems = Array.isArray(json.items) ? json.items : [];
+        consolidarDados();
+        document.getElementById('statusMsg').innerText = `Carregados ${rawItems.length} registros (${dtIni}–${dtFim}).`;
+      } catch (err) {
+        mostrarErro(`Falha na API: ${err.message}`);
+        document.getElementById('statusMsg').innerText = `Falha na API: ${err.message}`;
+      }
+    }
+
+    function mostrarErro(msg) {
+      document.getElementById('bannerErroTexto').innerText = msg;
+      document.getElementById('bannerErro').classList.remove('hidden');
+    }
+
+    function limparErro() {
+      document.getElementById('bannerErro').classList.add('hidden');
+    }
+
+    function alternarTema() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('btnTema').innerText = isDark ? '☀️ Dia' : '🌙 Noite';
+    }
+
+    function normalizarNCM(v) {
+      const d = String(v || '').replace(/\D/g, '');
+      if (!d) return '';
+      return d.length < 8 ? d.padStart(8, '0') : d.slice(0, 8);
+    }
+
+    function classificarNCM(ncm) {
+      const p2 = ncm.slice(0, 2);
+      const p4 = ncm.slice(0, 4);
+      if (["02","03"].includes(p2) || ["1006","0401","0402","0405","1517","0713","1905","1101","1102","1106","0901","1701","1507","1902","0406","2501","0903","0407"].includes(p4)) {
+        return { cst: "200", cclass: "200003", redIBS: 100, redCBS: 100 };
+      }
+      if (["07","08"].includes(p2)) return { cst: "200", cclass: "200014", redIBS: 100, redCBS: 100 };
+      if (["04","09","10","11","12","15","16","17","19","20","21"].includes(p2)) return { cst: "200", cclass: "200034", redIBS: 60, redCBS: 60 };
+      if (["3306","3401","9619","4818"].includes(p4)) return { cst: "200", cclass: "200035", redIBS: 60, redCBS: 60 };
+      if (p2 === "30") return { cst: "200", cclass: "200030", redIBS: 60, redCBS: 60 };
+      return { cst: "000", cclass: "000001", redIBS: 0, redCBS: 0 };
+    }
+
+    function carregarArquivoLocal(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const txt = String(reader.result || '');
+          if (file.name.toLowerCase().endsWith('.json')) {
+            const parsed = JSON.parse(txt);
+            rawItems = Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed) ? parsed : []);
+          } else {
+            const sep = txt.includes(';') ? ';' : ',';
+            const lines = txt.split(/\r?\n/).filter(Boolean);
+            const head = lines[0].split(sep).map(s => s.trim().toUpperCase());
+            const iNcm = Math.max(0, head.findIndex(h => ["FT_POSIPI","NCM"].includes(h)));
+            const iCfop = head.findIndex(h => ["FT_CFOP","CFOP","CFOPS"].includes(h));
+            const iOrig = head.findIndex(h => ["ORIGEM","ORIGEM_NCM"].includes(h));
+            rawItems = lines.slice(1).map(l => {
+              const c = l.split(sep);
+              return { ncm: c[iNcm] || '', cfop: iCfop >= 0 ? (c[iCfop] || '') : '', origem: iOrig >= 0 ? (c[iOrig] || 'SFT') : 'SFT' };
+            });
+          }
+          limparErro();
+          consolidarDados();
+          document.getElementById('statusMsg').innerText = `Arquivo ${file.name} carregado (${rawItems.length} linhas).`;
+        } catch (e) {
+          mostrarErro(`Erro ao ler arquivo local: ${e.message}`);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function consolidarDados() {
+      const mapGeral = new Map();
+      const mapPorAba = Object.fromEntries(ABAS.filter(a => a !== "PREVIA_PROTHEUS").map(a => [a, new Map()]));
+
+      for (const item of rawItems) {
+        const ncm = normalizarNCM(item.ncm);
+        if (ncm.length !== 8) continue;
+        const cfop = String(item.cfop || '').replace(/\D/g, '');
+        const tipo = CFOP_MAP[cfop] || "Outras_Remessas";
+        const origem = String(item.origem || "SFT").trim().toUpperCase();
+        const cls = classificarNCM(ncm);
+
+        const upsert = (targetMap, tipoLabel) => {
+          if (!targetMap.has(ncm)) {
+            targetMap.set(ncm, {
+              ncm, cfops: new Set(cfop ? [cfop] : []), tipos: new Set([tipoLabel]), origens: new Set(origem ? [origem] : []),
+              cst: cls.cst, cclass: cls.cclass, redIBS: cls.redIBS, redCBS: cls.redCBS
+            });
+          } else {
+            const cur = targetMap.get(ncm);
+            if (cfop) cur.cfops.add(cfop);
+            cur.tipos.add(tipoLabel);
+            if (origem) cur.origens.add(origem);
+          }
+        };
+
+        upsert(mapGeral, tipo);
+        upsert(mapPorAba[tipo] || mapPorAba["Outras_Remessas"], tipo);
+      }
+
+      rowsByTab = {};
+      for (const aba of ABAS) {
+        if (aba === "PREVIA_PROTHEUS") continue;
+        const src = aba === "Consolidado_Geral" ? mapGeral : mapPorAba[aba];
+        rowsByTab[aba] = Array.from(src.values())
+          .sort((a, b) => a.ncm.localeCompare(b.ncm))
+          .map(r => ({
+            ncm: r.ncm,
+            cfops: Array.from(r.cfops).join(" | "),
+            tipo: aba === "Consolidado_Geral" ? Array.from(r.tipos).join(" | ") : aba,
+            origem: Array.from(r.origens).join(" | "),
+            cst: r.cst, cclass: r.cclass, redIBS: r.redIBS, redCBS: r.redCBS
+          }));
+      }
+
+      const geral = rowsByTab["Consolidado_Geral"] || [];
+      document.getElementById('kpiBrutos').innerText = rawItems.length;
+      document.getElementById('kpiNCM').innerText = geral.length;
+      document.getElementById('kpiSB1').innerText = geral.filter(r => r.origem.includes('SB1')).length;
+      document.getElementById('kpiGeral').innerText = geral.filter(r => r.cclass === '000001').length;
+      document.getElementById('kpiRed').innerText = geral.filter(r => r.cclass !== '000001').length;
+
+      renderTabs();
+      if (abaAtiva === "PREVIA_PROTHEUS") renderPrevia();
+      else renderTabela();
+    }
+
+    function gerarPreviaProtheus() {
+      const perfisProd = new Map();
+      const perfisOper = new Map();
+      const escrituracao = new Map();
+      const regrasDoc = new Map();
+      let seqPP = 1, seqPO = 1, seqES = 1, seqRD = 1;
+
+      for (const aba of ABAS) {
+        if (aba === "Consolidado_Geral" || aba === "PREVIA_PROTHEUS") continue;
+        const rows = rowsByTab[aba] || [];
+        if (!rows.length) continue;
+
+        if (!perfisOper.has(aba)) {
+          perfisOper.set(aba, { cod: `PO${String(seqPO++).padStart(4,'0')}`, desc: `OP ${aba.toUpperCase()}`, cfops: new Set() });
+        }
+        const poObj = perfisOper.get(aba);
+
+        for (const r of rows) {
+          r.cfops.split("|").map(c => c.trim()).filter(Boolean).forEach(c => poObj.cfops.add(c));
+          const chaveFiscal = `${r.cst}|${r.cclass}|${r.redIBS}|${r.redCBS}`;
+
+          if (!perfisProd.has(chaveFiscal)) {
+            perfisProd.set(chaveFiscal, { cod: `PP${String(seqPP++).padStart(4,'0')}`, desc: `CST ${r.cst} CCLASS ${r.cclass} RED ${r.redIBS}/${r.redCBS}`, ncms: new Set() });
+          }
+          const ppObj = perfisProd.get(chaveFiscal);
+          ppObj.ncms.add(r.ncm);
+
+          if (!escrituracao.has(chaveFiscal)) {
+            escrituracao.set(chaveFiscal, {
+              cod: `ES${String(seqES++).padStart(4,'0')}`,
+              cst: r.cst, cclass: r.cclass, redIBS: r.redIBS, redCBS: r.redCBS,
+              desc: r.redIBS === 100 ? "ALIQUOTA ZERO / REDUCAO 100%" : (r.redIBS === 60 ? "ALIQUOTA REDUZIDA 60%" : "TRIBUTACAO INTEGRAL")
+            });
+          }
+          const esObj = escrituracao.get(chaveFiscal);
+
+          const chaveRD = `${ppObj.cod}|${poObj.cod}`;
+          if (!regrasDoc.has(chaveRD)) {
+            regrasDoc.set(chaveRD, { cod: `RD${String(seqRD++).padStart(4,'0')}`, pp: ppObj.cod, po: poObj.cod, es: esObj.cod, desc: `${aba.toUpperCase()} - ${r.cclass} (${r.redIBS}%)` });
+          }
+        }
+      }
+
+      return {
+        produtos: Array.from(perfisProd.values()),
+        operacoes: Array.from(perfisOper.values()),
+        escrituracao: Array.from(escrituracao.values()),
+        regrasDoc: Array.from(regrasDoc.values())
+      };
+    }
+
+    function renderPrevia() {
+      const p = gerarPreviaProtheus();
+      document.getElementById('previaPP').innerHTML = p.produtos.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.desc}</td><td class="p-2 text-center">${x.ncms.size}</td></tr>`).join('') || `<tr><td colspan="3" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+      document.getElementById('previaPO').innerHTML = p.operacoes.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.desc}</td><td class="p-2">${Array.from(x.cfops).join(' | ')}</td></tr>`).join('') || `<tr><td colspan="3" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+      document.getElementById('previaCJ2').innerHTML = p.escrituracao.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.cst} / ${x.cclass}</td><td class="p-2">${x.redIBS}% / ${x.redCBS}%</td><td class="p-2">${x.desc}</td></tr>`).join('') || `<tr><td colspan="4" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+      document.getElementById('previaF2B').innerHTML = p.regrasDoc.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2 font-mono">${x.pp} × ${x.po}</td><td class="p-2 font-mono">${x.es}</td><td class="p-2">${x.desc}</td></tr>`).join('') || `<tr><td colspan="4" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+    }
+
+    function renderTabs() {
+      const bar = document.getElementById('tabsBar');
+      bar.innerHTML = '';
+      for (const aba of ABAS) {
+        const active = aba === abaAtiva;
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+          active ? (aba === 'PREVIA_PROTHEUS' ? 'bg-emerald-600 text-white' : 'bg-sky-600 text-white') : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+        }`;
+        btn.innerText = aba === 'PREVIA_PROTHEUS' ? 'Prévia Protheus (PP / PO / CJ2 / F2B)' : `${aba} (${(rowsByTab[aba] || []).length})`;
+        btn.onclick = () => {
+          abaAtiva = aba;
+          document.getElementById('painelTabela').classList.toggle('hidden', aba === 'PREVIA_PROTHEUS');
+          document.getElementById('painelPrevia').classList.toggle('hidden', aba !== 'PREVIA_PROTHEUS');
+          renderTabs();
+          if (aba === 'PREVIA_PROTHEUS') renderPrevia();
+          else renderTabela();
+        };
+        bar.appendChild(btn);
+      }
+    }
+
+    function renderTabela() {
+      const q = document.getElementById('filtroTexto').value.trim().toLowerCase();
+      const rows = (rowsByTab[abaAtiva] || []).filter(r => !q || r.ncm.includes(q) || r.cfops.toLowerCase().includes(q) || r.cclass.toLowerCase().includes(q));
+      document.getElementById('tabelaBody').innerHTML = rows.slice(0, 500).map((r, idx) => `
+        <tr class="hover:bg-slate-100 dark:hover:bg-slate-800/50">
+          <td class="px-3 py-2 font-mono">${r.ncm}</td>
+          <td class="px-3 py-2">${r.cfops}</td>
+          <td class="px-3 py-2">${r.tipo}</td>
+          <td class="px-3 py-2 ${r.origem.includes('SB1') ? 'text-amber-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}">${r.origem}</td>
+          <td class="px-3 py-2"><input value="${r.cst}" onchange="editarLinha('${abaAtiva}',${idx},'cst',this.value)" class="w-16 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-0.5 text-center" /></td>
+          <td class="px-3 py-2"><input value="${r.cclass}" onchange="editarLinha('${abaAtiva}',${idx},'cclass',this.value)" class="w-24 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-0.5 text-center" /></td>
+          <td class="px-3 py-2"><input type="number" value="${r.redIBS}" onchange="editarLinha('${abaAtiva}',${idx},'redIBS',Number(this.value))" class="w-16 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-0.5 text-center" /></td>
+          <td class="px-3 py-2"><input type="number" value="${r.redCBS}" onchange="editarLinha('${abaAtiva}',${idx},'redCBS',Number(this.value))" class="w-16 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-0.5 text-center" /></td>
+        </tr>
+      `).join('');
+    }
+
+    function editarLinha(aba, idx, campo, valor) {
+      if (rowsByTab[aba] && rowsByTab[aba][idx]) rowsByTab[aba][idx][campo] = valor;
+    }
+
+    function baixarCSV(nomeArquivo, linhas) {
+      const blob = new Blob(["\uFEFF" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nomeArquivo;
+      a.click();
+    }
+
+    function exportarCSVsPorAba() {
+      const ini = document.getElementById('dtIniApp').value.replaceAll('-', '') || 'INI';
+      const fim = document.getElementById('dtFimApp').value.replaceAll('-', '') || 'FIM';
+      const header = "FT_POSIPI;CFOPS;TIPO_OPERACAO;CST;cclastrib;pRedIBS;pRedCBS";
+      let gerados = 0;
+
+      for (const aba of ABAS) {
+        if (aba === "Consolidado_Geral" || aba === "PREVIA_PROTHEUS") continue;
+        const rows = rowsByTab[aba] || [];
+        if (!rows.length) continue;
+        baixarCSV(`${aba}_${ini}_${fim}.csv`, [header, ...rows.map(r => `${r.ncm};${r.cfops};${r.tipo};${r.cst};${r.cclass};${r.redIBS};${r.redCBS}`)]);
+        gerados++;
+      }
+      if (!gerados) mostrarErro("Nenhum dado para exportar.");
+    }
+
+    function exportarPreviaCSV(tipo) {
+      const p = gerarPreviaProtheus();
+      if (tipo === 'produtos') baixarCSV("PP_F20_F24.csv", ["CODIGO;DESCRICAO;NCMS", ...p.produtos.map(x => `${x.cod};${x.desc};${Array.from(x.ncms).join("|")}`)]);
+      else if (tipo === 'operacoes') baixarCSV("PO_F20_F23.csv", ["CODIGO;DESCRICAO;CFOPS", ...p.operacoes.map(x => `${x.cod};${x.desc};${Array.from(x.cfops).join("|")}`)]);
+      else if (tipo === 'escrituracao') baixarCSV("ES_CJ2.csv", ["CODIGO;CST;CCLASTRIB;PREDIBS;PREDCBS;DESCRICAO", ...p.escrituracao.map(x => `${x.cod};${x.cst};${x.cclass};${x.redIBS};${x.redCBS};${x.desc}`)]);
+      else if (tipo === 'regrasDoc') baixarCSV("RD_F2B.csv", ["CODIGO;PERFIL_PROD;PERFIL_OPER;ESCRITURACAO;DESCRICAO", ...p.regrasDoc.map(x => `${x.cod};${x.pp};${x.po};${x.es};${x.desc}`)]);
+    }
+
+    renderTabs();
+    if (authBasicHeader && usuarioLogado) {
+      exibirPainelAutenticado();
+      recarregarDados();
+    }
+  </script>
+</body>
+</html>
