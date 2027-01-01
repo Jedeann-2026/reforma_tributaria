@@ -11,7 +11,7 @@
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
 
-  <!-- TELA DE LOGIN (mesmo fluxo do painel funcional) -->
+  <!-- TELA DE LOGIN -->
   <div id="telaLogin" class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
       <div class="space-y-1">
@@ -22,7 +22,7 @@
       <form onsubmit="efetuarLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Endpoint REST Protheus</label>
-          <input id="apiUrl" type="text" value="http://192.168.0.5:8011/rest/api/v1/fiscal/sft-ncm"
+          <input id="apiUrl" type="text" value="https://192.168.0.5:8332/rest/api/v1/fiscal/sft-ncm"
             class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
         </div>
 
@@ -67,7 +67,7 @@
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Classificador Fiscal SFT → IBS/CBS (Rommanel)</h1>
         <p class="text-sm text-slate-600 dark:text-slate-400">
-          Consulta REST Protheus, revisão por aba, prévia PP / PO / CJ2 / F2B e exportação CSV
+          Consulta REST Protheus, revisão por aba, prévia PP / PO / BC / AL / CJ2 / F2B e exportação CSV
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -93,7 +93,6 @@
       <button onclick="limparErro()" class="text-xs px-2 py-1 rounded bg-rose-900 hover:bg-rose-800">Fechar</button>
     </div>
 
-    <!-- Barra de Ações e Período -->
     <section class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 space-y-3 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -116,13 +115,12 @@
           </label>
           <button onclick="exportarCSVsPorAba()"
             class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
-            Gerar CSVs por Aba (v4)
+            Gerar CSVs por Aba (v5)
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Cards de Resumo -->
     <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
       <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-4 shadow-sm">
         <div class="text-xs text-slate-500 dark:text-slate-400">Registros Brutos</div>
@@ -146,7 +144,6 @@
       </div>
     </section>
 
-    <!-- Abas -->
     <section class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
       <div id="tabsBar" class="flex flex-wrap gap-1 p-2 bg-slate-100 dark:bg-slate-950/60 border-b border-slate-300 dark:border-slate-800"></div>
 
@@ -176,16 +173,17 @@
         </div>
       </div>
 
-      <!-- Prévia Protheus -->
       <div id="painelPrevia" class="hidden p-4 space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold">Prévia dos Cadastros Protheus (Configurador de Tributos)</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Gerados dinamicamente com base nas abas e edições feitas acima.</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Gerados dinamicamente com base nas abas e edições feitas acima — incluindo Base de Cálculo (F27) e Alíquota (F28).</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="exportarPreviaCSV('produtos')" class="px-2.5 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">CSV PP (F20/F24)</button>
             <button onclick="exportarPreviaCSV('operacoes')" class="px-2.5 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">CSV PO (F20/F23)</button>
+            <button onclick="exportarPreviaCSV('baseCalc')" class="px-2.5 py-1.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">CSV BC (F27)</button>
+            <button onclick="exportarPreviaCSV('aliquotas')" class="px-2.5 py-1.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">CSV AL (F28)</button>
             <button onclick="exportarPreviaCSV('escrituracao')" class="px-2.5 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">CSV ES (CJ2)</button>
             <button onclick="exportarPreviaCSV('regrasDoc')" class="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">CSV RD (F2B)</button>
           </div>
@@ -213,7 +211,27 @@
           </div>
 
           <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">3. Escrituração (CJ2)</div>
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">3. Base de Cálculo (F27)</div>
+            <div class="max-h-60 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">Descrição</th><th class="p-2 text-center">Regra Base</th></tr></thead>
+                <tbody id="previaBC" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">4. Alíquota (F28) — com Redução IBS/CBS (editável)</div>
+            <div class="max-h-60 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">CST / cClass</th><th class="p-2 text-center">Alíq. IBS (%)</th><th class="p-2 text-center">Alíq. CBS (%)</th><th class="p-2 text-center">Red. IBS/CBS (%)</th></tr></thead>
+                <tbody id="previaAL" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">5. Escrituração (CJ2)</div>
             <div class="max-h-60 overflow-y-auto">
               <table class="w-full text-xs text-left">
                 <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">CST / cClass</th><th class="p-2">Red. IBS/CBS</th><th class="p-2">Descrição</th></tr></thead>
@@ -223,10 +241,10 @@
           </div>
 
           <div class="border border-slate-300 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">4. Regra de Documento / Cálculo (F2B)</div>
+            <div class="px-3 py-2 bg-slate-200 dark:bg-slate-950 font-semibold text-xs">6. Regra de Documento / Cálculo (F2B)</div>
             <div class="max-h-60 overflow-y-auto">
               <table class="w-full text-xs text-left">
-                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">PP × PO</th><th class="p-2">CJ2</th><th class="p-2">Descrição</th></tr></thead>
+                <thead class="bg-slate-100 dark:bg-slate-900"><tr><th class="p-2">Código</th><th class="p-2">PP × PO</th><th class="p-2">ES (BC/AL)</th><th class="p-2">Descrição</th></tr></thead>
                 <tbody id="previaF2B" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
               </table>
             </div>
@@ -236,17 +254,43 @@
     </section>
   </div>
 
+  <!-- MODAL DETALHE PRODUTOS DO NCM -->
+  <div id="modalProdutosNcm" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4" onclick="if(event.target === this) fecharModalNcm()">
+    <div class="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 bg-slate-100 dark:bg-slate-950 border-b border-slate-300 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="modalNcmTitulo" class="text-base font-bold font-mono">NCM — Produtos</h3>
+          <p id="modalNcmSub" class="text-xs text-slate-500 dark:text-slate-400">Carregando...</p>
+        </div>
+        <button onclick="fecharModalNcm()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold">
+          Fechar
+        </button>
+      </div>
+      <div class="p-3 border-b border-slate-200 dark:border-slate-800">
+        <input id="filtroProdNcm" type="text" oninput="filtrarModalProdutos()" placeholder="Filtrar por código, descrição ou CFOP..."
+          class="w-full rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm" />
+      </div>
+      <div class="overflow-y-auto flex-1">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 dark:bg-slate-950 sticky top-0 text-slate-600 dark:text-slate-300">
+            <tr>
+              <th class="px-3 py-2">Código (B1_COD)</th>
+              <th class="px-3 py-2">Descrição (B1_DESC)</th>
+              <th class="px-3 py-2 text-center">UM</th>
+              <th class="px-3 py-2 text-center">CFOP</th>
+              <th class="px-3 py-2 text-center">Origem</th>
+            </tr>
+          </thead>
+          <tbody id="modalNcmBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <script>
     const ABAS = [
-      "Consolidado_Geral",
-      "Vendas",
-      "Devol_Vendas",
-      "Devol_Compras",
-      "Compras",
-      "Transferencias",
-      "Brindes",
-      "Outras_Remessas",
-      "PREVIA_PROTHEUS"
+      "Consolidado_Geral", "Vendas", "Devol_Vendas", "Devol_Compras",
+      "Compras", "Transferencias", "Brindes", "Outras_Remessas", "PREVIA_PROTHEUS"
     ];
 
     const CFOP_MAP = {
@@ -259,27 +303,25 @@
       "1152": "Transferencias", "2152": "Transferencias", "5152": "Transferencias", "6152": "Transferencias"
     };
 
-    const DEFAULT_API_URL = 'http://192.168.0.5:8011/rest/api/v1/fiscal/sft-ncm';
+    const DEFAULT_API_URL = 'https://192.168.0.5:8332/rest/api/v1/fiscal/sft-ncm';
 
     let authBasicHeader = sessionStorage.getItem('painel_basic_auth') || '';
     let usuarioLogado   = sessionStorage.getItem('painel_usuario') || '';
     let rawItems = [];
     let rowsByTab = {};
     let abaAtiva = "Consolidado_Geral";
+    let produtosNcmCache = [];
+    let aliquotasCustom = {};
 
     function getHeadersAuth() {
-      return {
-        'Authorization': authBasicHeader
-      };
+      return { 'Authorization': authBasicHeader };
     }
 
     function exibirPainelAutenticado() {
       document.getElementById('telaLogin').classList.add('hidden');
       document.getElementById('appPainel').classList.remove('hidden');
       const badge = document.getElementById('badgeUsuarioLogado');
-      if (badge) {
-        badge.innerText = usuarioLogado ? `Usuário: ${usuarioLogado}` : 'Autenticado';
-      }
+      if (badge) badge.innerText = usuarioLogado ? `Usuário: ${usuarioLogado}` : 'Autenticado';
       sincronizarDatas('login');
     }
 
@@ -336,22 +378,13 @@
 
       try {
         const sep = apiBase.includes('?') ? '&' : '?';
-        const res = await fetch(
-          `${apiBase}${sep}dtIni=${dtIni}&dtFim=${dtFim}`,
-          {
-            method: 'GET',
-            headers: {
-              'Authorization': basicCandidato
-            }
-          }
-        );
+        const res = await fetch(`${apiBase}${sep}dtIni=${dtIni}&dtFim=${dtFim}`, {
+          method: 'GET',
+          headers: { 'Authorization': basicCandidato }
+        });
 
-        if (res.status === 401 || res.status === 403) {
-          throw new Error('Usuário ou senha do Protheus inválidos.');
-        }
-        if (!res.ok) {
-          throw new Error(`Falha na comunicação com o Protheus (HTTP ${res.status}).`);
-        }
+        if (res.status === 401 || res.status === 403) throw new Error('Usuário ou senha do Protheus inválidos.');
+        if (!res.ok) throw new Error(`Falha na comunicação com o Protheus (HTTP ${res.status}).`);
 
         const json = await res.json().catch(() => ({}));
         if (!json || (json.success !== true && json.ok !== true)) {
@@ -403,6 +436,79 @@
       } catch (err) {
         mostrarErro(`Falha na API: ${err.message}`);
         document.getElementById('statusMsg').innerText = `Falha na API: ${err.message}`;
+      }
+    }
+
+    function fecharModalNcm() {
+      document.getElementById('modalProdutosNcm').classList.add('hidden');
+    }
+
+    function filtrarModalProdutos() {
+      const q = document.getElementById('filtroProdNcm').value.trim().toLowerCase();
+      const lista = produtosNcmCache.filter(p =>
+        !q ||
+        p.codigo.toLowerCase().includes(q) ||
+        p.descricao.toLowerCase().includes(q) ||
+        p.cfop.toLowerCase().includes(q)
+      );
+
+      document.getElementById('modalNcmBody').innerHTML = lista.map(p => `
+        <tr class="hover:bg-slate-100 dark:hover:bg-slate-800/50">
+          <td class="px-3 py-2 font-mono font-semibold">${p.codigo}</td>
+          <td class="px-3 py-2">${p.descricao || '-'}</td>
+          <td class="px-3 py-2 text-center">${p.um || '-'}</td>
+          <td class="px-3 py-2 text-center font-mono">${p.cfop || '-'}</td>
+          <td class="px-3 py-2 text-center ${p.origem === 'SB1' ? 'text-amber-500 font-semibold' : 'text-slate-500'}">${p.origem}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Nenhum produto encontrado.</td></tr>`;
+    }
+
+    async function abrirProdutosNcm(ncm, cfopsEncoded = '', abaOrigem = '') {
+      const modal  = document.getElementById('modalProdutosNcm');
+      const titulo = document.getElementById('modalNcmTitulo');
+      const sub    = document.getElementById('modalNcmSub');
+      const body   = document.getElementById('modalNcmBody');
+
+      const cfopsRaw = decodeURIComponent(cfopsEncoded || '');
+      const cfopsCsv = cfopsRaw
+        .split('|')
+        .map(c => c.replace(/\D/g, '').trim())
+        .filter(Boolean)
+        .join(',');
+
+      const abaCtx = abaOrigem || abaAtiva || 'Consolidado_Geral';
+
+      document.getElementById('filtroProdNcm').value = '';
+      titulo.innerText = `NCM ${ncm} — Produtos (${abaCtx}${cfopsCsv ? ' · CFOP ' + cfopsCsv : ''})`;
+      sub.innerText = 'Consultando Protheus...';
+      body.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Carregando...</td></tr>`;
+      modal.classList.remove('hidden');
+
+      const apiBase = (document.getElementById('apiUrl').value.trim() || DEFAULT_API_URL).replace(/\/+$/, '');
+      const dtIni   = document.getElementById('dtIniApp').value.replaceAll('-', '');
+      const dtFim   = document.getElementById('dtFimApp').value.replaceAll('-', '');
+
+      const params = new URLSearchParams({
+        ncm,
+        dtIni,
+        dtFim,
+        aba: abaCtx
+      });
+      if (cfopsCsv) params.set('cfops', cfopsCsv);
+
+      try {
+        const res = await fetch(`${apiBase}/produtos?${params.toString()}`, {
+          method: 'GET',
+          headers: getHeadersAuth()
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json().catch(() => ({}));
+        produtosNcmCache = Array.isArray(json.items) ? json.items : [];
+        sub.innerText = `${produtosNcmCache.length} registro(s) encontrado(s) no período ${dtIni} a ${dtFim}`;
+        filtrarModalProdutos();
+      } catch (err) {
+        sub.innerText = `Erro ao consultar: ${err.message}`;
+        body.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-rose-500">Falha: ${err.message}</td></tr>`;
       }
     }
 
@@ -528,12 +634,19 @@
       else renderTabela();
     }
 
+    function editarAliquota(chave, campo, valor) {
+      if (!aliquotasCustom[chave]) aliquotasCustom[chave] = { aliqIBS: 0.10, aliqCBS: 0.90 };
+      aliquotasCustom[chave][campo] = Number(valor) || 0;
+    }
+
     function gerarPreviaProtheus() {
-      const perfisProd = new Map();
-      const perfisOper = new Map();
+      const perfisProd   = new Map();
+      const perfisOper   = new Map();
+      const basesCalc    = new Map();
+      const aliquotas    = new Map();
       const escrituracao = new Map();
-      const regrasDoc = new Map();
-      let seqPP = 1, seqPO = 1, seqES = 1, seqRD = 1;
+      const regrasDoc    = new Map();
+      let seqPP = 1, seqPO = 1, seqBC = 1, seqAL = 1, seqES = 1, seqRD = 1;
 
       for (const aba of ABAS) {
         if (aba === "Consolidado_Geral" || aba === "PREVIA_PROTHEUS") continue;
@@ -548,12 +661,38 @@
         for (const r of rows) {
           r.cfops.split("|").map(c => c.trim()).filter(Boolean).forEach(c => poObj.cfops.add(c));
           const chaveFiscal = `${r.cst}|${r.cclass}|${r.redIBS}|${r.redCBS}`;
+          const chaveBC     = "BASE_INTEGRAL";
+          const chaveAL     = `${r.cst}|${r.cclass}|${r.redIBS}|${r.redCBS}`;
 
           if (!perfisProd.has(chaveFiscal)) {
             perfisProd.set(chaveFiscal, { cod: `PP${String(seqPP++).padStart(4,'0')}`, desc: `CST ${r.cst} CCLASS ${r.cclass} RED ${r.redIBS}/${r.redCBS}`, ncms: new Set() });
           }
           const ppObj = perfisProd.get(chaveFiscal);
           ppObj.ncms.add(r.ncm);
+
+          if (!basesCalc.has(chaveBC)) {
+            basesCalc.set(chaveBC, {
+              cod: `BC${String(seqBC++).padStart(4,'0')}`,
+              desc: "BASE DE CALCULO INTEGRAL IBS/CBS",
+              regra: "100% (Valor da Operação)"
+            });
+          }
+          const bcObj = basesCalc.get(chaveBC);
+
+          if (!aliquotas.has(chaveAL)) {
+            const custom = aliquotasCustom[chaveAL] || { aliqIBS: 0.10, aliqCBS: 0.90 };
+            aliquotas.set(chaveAL, {
+              cod: `AL${String(seqAL++).padStart(4,'0')}`,
+              chave: chaveAL,
+              cst: r.cst,
+              cclass: r.cclass,
+              aliqIBS: custom.aliqIBS,
+              aliqCBS: custom.aliqCBS,
+              redIBS: r.redIBS,
+              redCBS: r.redCBS
+            });
+          }
+          const alObj = aliquotas.get(chaveAL);
 
           if (!escrituracao.has(chaveFiscal)) {
             escrituracao.set(chaveFiscal, {
@@ -566,7 +705,11 @@
 
           const chaveRD = `${ppObj.cod}|${poObj.cod}`;
           if (!regrasDoc.has(chaveRD)) {
-            regrasDoc.set(chaveRD, { cod: `RD${String(seqRD++).padStart(4,'0')}`, pp: ppObj.cod, po: poObj.cod, es: esObj.cod, desc: `${aba.toUpperCase()} - ${r.cclass} (${r.redIBS}%)` });
+            regrasDoc.set(chaveRD, {
+              cod: `RD${String(seqRD++).padStart(4,'0')}`,
+              pp: ppObj.cod, po: poObj.cod, bc: bcObj.cod, al: alObj.cod, es: esObj.cod,
+              desc: `${aba.toUpperCase()} - ${r.cclass} (${r.redIBS}%)`
+            });
           }
         }
       }
@@ -574,6 +717,8 @@
       return {
         produtos: Array.from(perfisProd.values()),
         operacoes: Array.from(perfisOper.values()),
+        baseCalc: Array.from(basesCalc.values()),
+        aliquotas: Array.from(aliquotas.values()),
         escrituracao: Array.from(escrituracao.values()),
         regrasDoc: Array.from(regrasDoc.values())
       };
@@ -583,8 +728,17 @@
       const p = gerarPreviaProtheus();
       document.getElementById('previaPP').innerHTML = p.produtos.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.desc}</td><td class="p-2 text-center">${x.ncms.size}</td></tr>`).join('') || `<tr><td colspan="3" class="p-3 text-slate-400">Sem dados.</td></tr>`;
       document.getElementById('previaPO').innerHTML = p.operacoes.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.desc}</td><td class="p-2">${Array.from(x.cfops).join(' | ')}</td></tr>`).join('') || `<tr><td colspan="3" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+      document.getElementById('previaBC').innerHTML = p.baseCalc.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.desc}</td><td class="p-2 text-center">${x.regra}</td></tr>`).join('') || `<tr><td colspan="3" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+      document.getElementById('previaAL').innerHTML = p.aliquotas.map(x => `
+        <tr>
+          <td class="p-2 font-mono font-semibold">${x.cod}</td>
+          <td class="p-2 font-mono">${x.cst} / ${x.cclass}</td>
+          <td class="p-2 text-center"><input type="number" step="0.01" value="${x.aliqIBS}" onchange="editarAliquota('${x.chave}','aliqIBS',this.value)" class="w-16 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-1 py-0.5 text-center" /></td>
+          <td class="p-2 text-center"><input type="number" step="0.01" value="${x.aliqCBS}" onchange="editarAliquota('${x.chave}','aliqCBS',this.value)" class="w-16 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-1 py-0.5 text-center" /></td>
+          <td class="p-2 text-center font-mono">${x.redIBS}% / ${x.redCBS}%</td>
+        </tr>`).join('') || `<tr><td colspan="5" class="p-3 text-slate-400">Sem dados.</td></tr>`;
       document.getElementById('previaCJ2').innerHTML = p.escrituracao.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2">${x.cst} / ${x.cclass}</td><td class="p-2">${x.redIBS}% / ${x.redCBS}%</td><td class="p-2">${x.desc}</td></tr>`).join('') || `<tr><td colspan="4" class="p-3 text-slate-400">Sem dados.</td></tr>`;
-      document.getElementById('previaF2B').innerHTML = p.regrasDoc.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2 font-mono">${x.pp} × ${x.po}</td><td class="p-2 font-mono">${x.es}</td><td class="p-2">${x.desc}</td></tr>`).join('') || `<tr><td colspan="4" class="p-3 text-slate-400">Sem dados.</td></tr>`;
+      document.getElementById('previaF2B').innerHTML = p.regrasDoc.map(x => `<tr><td class="p-2 font-mono font-semibold">${x.cod}</td><td class="p-2 font-mono">${x.pp} × ${x.po}</td><td class="p-2 font-mono">${x.es} (${x.bc}/${x.al})</td><td class="p-2">${x.desc}</td></tr>`).join('') || `<tr><td colspan="4" class="p-3 text-slate-400">Sem dados.</td></tr>`;
     }
 
     function renderTabs() {
@@ -596,7 +750,7 @@
         btn.className = `px-3 py-1.5 rounded-lg text-xs font-medium transition ${
           active ? (aba === 'PREVIA_PROTHEUS' ? 'bg-emerald-600 text-white' : 'bg-sky-600 text-white') : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
         }`;
-        btn.innerText = aba === 'PREVIA_PROTHEUS' ? 'Prévia Protheus (PP / PO / CJ2 / F2B)' : `${aba} (${(rowsByTab[aba] || []).length})`;
+        btn.innerText = aba === 'PREVIA_PROTHEUS' ? 'Prévia Protheus (PP / PO / BC / AL / CJ2 / F2B)' : `${aba} (${(rowsByTab[aba] || []).length})`;
         btn.onclick = () => {
           abaAtiva = aba;
           document.getElementById('painelTabela').classList.toggle('hidden', aba === 'PREVIA_PROTHEUS');
@@ -614,7 +768,11 @@
       const rows = (rowsByTab[abaAtiva] || []).filter(r => !q || r.ncm.includes(q) || r.cfops.toLowerCase().includes(q) || r.cclass.toLowerCase().includes(q));
       document.getElementById('tabelaBody').innerHTML = rows.slice(0, 500).map((r, idx) => `
         <tr class="hover:bg-slate-100 dark:hover:bg-slate-800/50">
-          <td class="px-3 py-2 font-mono">${r.ncm}</td>
+          <td class="px-3 py-2 font-mono">
+            <button onclick="abrirProdutosNcm('${r.ncm}', '${encodeURIComponent(r.cfops || '')}', '${abaAtiva}')" class="text-sky-600 dark:text-sky-400 hover:underline font-semibold" title="Ver produtos deste NCM">
+              ${r.ncm}
+            </button>
+          </td>
           <td class="px-3 py-2">${r.cfops}</td>
           <td class="px-3 py-2">${r.tipo}</td>
           <td class="px-3 py-2 ${r.origem.includes('SB1') ? 'text-amber-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}">${r.origem}</td>
@@ -658,8 +816,10 @@
       const p = gerarPreviaProtheus();
       if (tipo === 'produtos') baixarCSV("PP_F20_F24.csv", ["CODIGO;DESCRICAO;NCMS", ...p.produtos.map(x => `${x.cod};${x.desc};${Array.from(x.ncms).join("|")}`)]);
       else if (tipo === 'operacoes') baixarCSV("PO_F20_F23.csv", ["CODIGO;DESCRICAO;CFOPS", ...p.operacoes.map(x => `${x.cod};${x.desc};${Array.from(x.cfops).join("|")}`)]);
+      else if (tipo === 'baseCalc') baixarCSV("BC_F27.csv", ["CODIGO;DESCRICAO;REGRA_BASE", ...p.baseCalc.map(x => `${x.cod};${x.desc};${x.regra}`)]);
+      else if (tipo === 'aliquotas') baixarCSV("AL_F28.csv", ["CODIGO;CST;CCLASTRIB;ALIQ_IBS;ALIQ_CBS;PREDIBS;PREDCBS", ...p.aliquotas.map(x => `${x.cod};${x.cst};${x.cclass};${x.aliqIBS};${x.aliqCBS};${x.redIBS};${x.redCBS}`)]);
       else if (tipo === 'escrituracao') baixarCSV("ES_CJ2.csv", ["CODIGO;CST;CCLASTRIB;PREDIBS;PREDCBS;DESCRICAO", ...p.escrituracao.map(x => `${x.cod};${x.cst};${x.cclass};${x.redIBS};${x.redCBS};${x.desc}`)]);
-      else if (tipo === 'regrasDoc') baixarCSV("RD_F2B.csv", ["CODIGO;PERFIL_PROD;PERFIL_OPER;ESCRITURACAO;DESCRICAO", ...p.regrasDoc.map(x => `${x.cod};${x.pp};${x.po};${x.es};${x.desc}`)]);
+      else if (tipo === 'regrasDoc') baixarCSV("RD_F2B.csv", ["CODIGO;PERFIL_PROD;PERFIL_OPER;BASE_CALC;ALIQUOTA;ESCRITURACAO;DESCRICAO", ...p.regrasDoc.map(x => `${x.cod};${x.pp};${x.po};${x.bc};${x.al};${x.es};${x.desc}`)]);
     }
 
     renderTabs();
